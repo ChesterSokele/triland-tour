@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { useI18n } from "@/lib/i18n";
-import { en } from "@/lib/i18n/en";
+import { buildQuoteEmail, isEmail, QUOTE_LIMITS } from "@/lib/quote";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { TOURS, type TourId } from "@/lib/tours";
 import { TOUR_IMAGES, type TourImageKey } from "@/lib/tourImages";
@@ -46,6 +46,7 @@ export function TourPage({ tour }: { tour: TourId }) {
   const [selected, setSelected] = useState<boolean[]>(() => def.days.map(() => true));
   const [form, setForm] = useState({ name: "", email: "", guests: "", dates: "", notes: "" });
   const [error, setError] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
 
   const count = selected.filter(Boolean).length;
   const total = def.days.length;
@@ -63,41 +64,43 @@ export function TourPage({ tour }: { tour: TourId }) {
   const toggle = (i: number) => {
     if (isLocked(i)) return;
     setSelected((s) => s.map((v, j) => (j === i ? !v : v)));
+    setStatus("idle");
   };
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
     setError("");
+    setStatus("idle");
   };
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (status === "sending") return;
+    const website = String(new FormData(e.currentTarget).get("website") ?? "");
     const guests = Number(form.guests);
     if (!form.name.trim() || !form.email.trim() || !form.guests) return setError(tp.errorRequired);
+    if (!isEmail(form.email.trim())) return setError(tp.errorEmail);
     if (!Number.isInteger(guests) || guests < def.guests.min || (def.guests.max && guests > def.guests.max)) {
       return setError(fill(tp.errorGuests, { range }));
     }
 
-    // The email is always written in English for the Tri-land Tours team, whatever language the page is in.
-    const enJourney = en.journeys[tour];
-    const lines = enJourney.itinerary.map((d, i) => ({ ...d, kept: selected[i] }));
-    const kept = lines.filter((d) => d.kept);
-    const body = [
-      `Journey: ${enJourney.title}`,
-      `Guests: ${guests}`,
-      `Preferred dates: ${form.dates.trim() || "Not specified"}`,
-      `Itinerary: ${isFull ? `Full itinerary (${total} days)` : `Custom itinerary (${count} of ${total} days)`}`,
-      "",
-      ...kept.map((d) => `Day ${d.day}${d.stay ? `: ${d.stay}` : ""}`),
-      ...(isFull ? [] : ["", `Removed: ${lines.filter((d) => !d.kept).map((d) => `Day ${d.day}`).join(", ")}`]),
-      "",
-      form.notes.trim() ? `Notes: ${form.notes.trim()}` : "",
-      "",
-      `Name: ${form.name.trim()}`,
-      `Email: ${form.email.trim()}`,
-    ].join("\n");
+    setError("");
+    setStatus("sending");
+    try {
+      const res = await fetch("/api/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, guests, tour, selected, website }),
+      });
+      setStatus(res.ok ? "sent" : "failed");
+    } catch {
+      setStatus("failed");
+    }
+  }
 
-    const subject = fill(en.tourPage.mailSubject, { tour: enJourney.title });
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  // If sending fails, the guest can still send the same request from their own email app.
+  function fallbackHref() {
+    const { subject, text } = buildQuoteEmail({ ...form, guests: Number(form.guests), tour, selected });
+    return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   }
 
   // Large, high-contrast fields: a clear box, dark border and big text so they are easy to see and read.
@@ -220,7 +223,10 @@ export function TourPage({ tour }: { tour: TourId }) {
               {!isFull && (
                 <button
                   type="button"
-                  onClick={() => setSelected(def.days.map(() => true))}
+                  onClick={() => {
+                    setSelected(def.days.map(() => true));
+                    setStatus("idle");
+                  }}
                   className="label link-line min-h-11 cursor-pointer text-ink-dim"
                 >
                   {tp.restoreAll}
@@ -292,11 +298,11 @@ export function TourPage({ tour }: { tour: TourId }) {
             <div className="grid gap-x-8 gap-y-8 sm:grid-cols-2">
               <label className="block sm:col-span-1" htmlFor={`${formId}-name`}>
                 <span className={labelCls}>{tp.fields.name}</span>
-                <input id={`${formId}-name`} name="name" autoComplete="name" required value={form.name} onChange={set("name")} className={field} />
+                <input id={`${formId}-name`} name="name" maxLength={QUOTE_LIMITS.name} autoComplete="name" required value={form.name} onChange={set("name")} className={field} />
               </label>
               <label className="block sm:col-span-1" htmlFor={`${formId}-email`}>
                 <span className={labelCls}>{tp.fields.email}</span>
-                <input id={`${formId}-email`} name="email" type="email" autoComplete="email" required value={form.email} onChange={set("email")} className={field} />
+                <input id={`${formId}-email`} name="email" maxLength={QUOTE_LIMITS.email} type="email" autoComplete="email" required value={form.email} onChange={set("email")} className={field} />
               </label>
               <label className="block" htmlFor={`${formId}-guests`}>
                 <span className={labelCls}>{tp.fields.guests}</span>
@@ -319,13 +325,16 @@ export function TourPage({ tour }: { tour: TourId }) {
               </label>
               <label className="block" htmlFor={`${formId}-dates`}>
                 <span className={labelCls}>{tp.fields.dates}</span>
-                <input id={`${formId}-dates`} name="dates" placeholder={tp.fields.datesHint} value={form.dates} onChange={set("dates")} className={field} />
+                <input id={`${formId}-dates`} name="dates" maxLength={QUOTE_LIMITS.dates} placeholder={tp.fields.datesHint} value={form.dates} onChange={set("dates")} className={field} />
               </label>
               <label className="block sm:col-span-2" htmlFor={`${formId}-notes`}>
                 <span className={labelCls}>{tp.fields.notes}</span>
-                <textarea id={`${formId}-notes`} name="notes" rows={4} value={form.notes} onChange={set("notes")} className={`${field} resize-y`} />
+                <textarea id={`${formId}-notes`} name="notes" maxLength={QUOTE_LIMITS.notes} rows={4} value={form.notes} onChange={set("notes")} className={`${field} resize-y`} />
               </label>
             </div>
+
+            {/* Honeypot for spam bots: hidden from people and screen readers. */}
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
 
             {error && (
               <p role="alert" className="mt-6 border-l-4 border-dune bg-dune/10 px-4 py-3 text-[1.05rem] font-medium text-ink">
@@ -336,12 +345,26 @@ export function TourPage({ tour }: { tour: TourId }) {
             <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
               <button
                 type="submit"
-                disabled={count === 0}
+                disabled={count === 0 || status === "sending" || status === "sent"}
                 className="inline-flex min-h-14 cursor-pointer items-center gap-4 bg-night px-9 py-4 text-[1.05rem] font-semibold uppercase tracking-[0.1em] text-bone transition-colors hover:bg-dune disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {tp.submit} <span aria-hidden="true">→</span>
+                {status === "sending" ? tp.sending : tp.submit} <span aria-hidden="true">→</span>
               </button>
               <p className="max-w-[34ch] text-[1rem] text-ink-dim">{tp.submitNote}</p>
+            </div>
+
+            <div aria-live="polite">
+              {status === "sent" && (
+                <p className="mt-6 border-l-4 border-ink bg-ink/5 px-4 py-3 text-[1.05rem] font-medium text-ink">{tp.success}</p>
+              )}
+              {status === "failed" && (
+                <p className="mt-6 border-l-4 border-dune bg-dune/10 px-4 py-3 text-[1.05rem] font-medium text-ink">
+                  {tp.errorSend}{" "}
+                  <a href={fallbackHref()} className="underline">
+                    {CONTACT_EMAIL}
+                  </a>
+                </p>
+              )}
             </div>
           </form>
         </div>
