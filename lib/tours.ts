@@ -62,14 +62,14 @@ export const TOURS: Record<TourId, Tour> = {
     hero: "namibia",
     guests: { min: 3 },
     days: [
-      "windhoek", // 1
-      "aridRoad", // 2 Kalahari
-      "inlandRocks", // 3 scenic drive to Sesriem
-      "duneClimb", // 4 Sossusvlei
-      "seals", // 5 coast
-      "flamingos", // 6 Walvis Bay
+      "windhoekRooftop", // 1
+      "kalahariEgg", // 2 Kalahari
+      "aridRoad", // 3 scenic drive to Sesriem
+      "sossusvleiDune", // 4 Sossusvlei
+      "flamingos", // 5 coast
+      "walvisSeals", // 6 Walvis Bay
       "etoshaZebra", // 7
-      "etoshaGiraffe", // 8
+      "etoshaWaterhole", // 8
       "windhoekCity", // 9
       "departure", // 10
     ],

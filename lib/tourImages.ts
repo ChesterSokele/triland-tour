@@ -26,6 +26,11 @@ export const TOUR_IMAGES = {
   mahangu: { src: "/images/mahangu.jpg", fallback: WATER },
 
   seals: { src: "/images/seals.png", fallback: WATER },
+  windhoekRooftop: { src: "/images/windhoek-rooftop.jpg", fallback: SAND },
+  kalahariEgg: { src: "/images/kalahari-ostrich-egg.jpg", fallback: SAND },
+  sossusvleiDune: { src: "/images/sossusvlei-dune.jpg", fallback: SAND },
+  walvisSeals: { src: "/images/walvis-bay-seals.jpg", fallback: WATER },
+  etoshaWaterhole: { src: "/images/etosha-elephant-waterhole.jpg", fallback: BUSH },
 
   // Unsplash stand-ins
   windhoek: { src: unsplash("1586100810957-e4a1fed8c645"), fallback: SAND },
