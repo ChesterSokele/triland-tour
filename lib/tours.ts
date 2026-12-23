@@ -65,15 +65,15 @@ export const TOURS: Record<TourId, Tour> = {
     frame: "aspect-[4/3]", // the client's photos are 4:3, so none get cropped
     guests: { min: 3 },
     days: [
-      "windhoekRooftop", // 1
+      "windhoek", // 1
       "kalahariEgg", // 2 Kalahari
       "aridRoad", // 3 scenic drive to Sesriem
       "sossusvleiDune", // 4 Sossusvlei
       "flamingos", // 5 coast
       "walvisSeals", // 6 Walvis Bay
-      "etoshaZebra", // 7
-      "etoshaWaterhole", // 8
-      "windhoekCity", // 9
+      "etoshaWaterhole", // 7
+      "etoshaGiraffe", // 8
+      "windhoekRooftop", // 9
       "departure", // 10
     ],
     locked: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], // fixed route: no choice
