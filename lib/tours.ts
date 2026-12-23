@@ -11,6 +11,8 @@ type Tour = {
   guests: { min: number; max?: number };
   /** One photo per itinerary day, in the same order as the copy in lib/i18n. */
   days: TourImageKey[];
+  /** Shape of the day photo frames. Defaults to 16:10. */
+  frame?: "aspect-[4/3]";
   /** Day numbers (1-based) the guest cannot remove from a custom itinerary. */
   locked: number[];
 };
@@ -60,6 +62,7 @@ export const TOURS: Record<TourId, Tour> = {
   namibia: {
     path: "/namibia-complete-route",
     hero: "namibia",
+    frame: "aspect-[4/3]", // the client's photos are 4:3, so none get cropped
     guests: { min: 3 },
     days: [
       "windhoekRooftop", // 1

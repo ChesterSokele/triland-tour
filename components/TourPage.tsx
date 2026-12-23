@@ -14,11 +14,11 @@ import { SmartImage } from "./ui/SmartImage";
 const fill = (s: string, vars: Record<string, string | number>) =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 
-function TourImage({ name, alt }: { name: TourImageKey; alt: string }) {
+function TourImage({ name, alt, frame }: { name: TourImageKey; alt: string; frame: string }) {
   const [failed, setFailed] = useState(false);
   const image = TOUR_IMAGES[name];
   return (
-    <figure className="relative aspect-[16/10] overflow-hidden" style={{ background: image.fallback }}>
+    <figure className={`relative overflow-hidden ${frame}`} style={{ background: image.fallback }}>
       {!failed && (
         <Image
           src={image.src}
@@ -205,7 +205,7 @@ export function TourPage({ tour }: { tour: TourId }) {
                     kept ? "" : "opacity-40 grayscale"
                   }`}
                 >
-                  <TourImage name={image} alt={text.text} />
+                  <TourImage name={image} alt={text.text} frame={def.frame ?? "aspect-[16/10]"} />
                 </div>
               </li>
             );
